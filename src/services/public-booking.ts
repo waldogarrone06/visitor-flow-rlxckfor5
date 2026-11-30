@@ -98,8 +98,8 @@ export async function createPublicAppointment(data: any) {
       lgpdConsent: data.lgpd_consent === true || !!data.lgpd_consent_at,
       // Comportamento do fluxo (não é permissão): captura de contato não cria
       // evento no Calendar nem envia e-mail de confirmação.
-      createCalendar: !isCapture,
-      sendConfirmationEmail: !isCapture,
+      createCalendar: data.createCalendar ?? !isCapture,
+      sendConfirmationEmail: data.sendConfirmationEmail ?? !isCapture,
     },
   })
 
@@ -117,6 +117,44 @@ export async function createPublicAppointment(data: any) {
   }
 
   return { newApp: result.appointment, syncWarning: !!result.calendarWarning, result }
+}
+
+// Mensagem amigável por código de negócio do create-booking — usada pelos
+// fluxos interno (ScheduleForm) e público (BookingForm) para que um bloqueio
+// legítimo nunca caia no toast genérico "Verifique os dados".
+function formatRelease(raw: string | null | undefined): string {
+  if (!raw) return 'data a confirmar'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-')
+    return `${d}/${m}/${y}`
+  }
+  return raw
+}
+
+export function describeBookingError(
+  error: any,
+  fallback = 'Não foi possível concluir o agendamento. Tente novamente.',
+): string {
+  const code = error?.code as string | undefined
+  switch (code) {
+    case 'cpf_blocked_30d':
+      return `Este CPF visitou recentemente. Uma nova visita poderá ser agendada a partir de ${formatRelease(error?.releaseDate)}.`
+    case 'cpf_open_visit':
+      return 'Este CPF já possui uma visita em aberto. Remarque a visita existente em vez de criar uma nova.'
+    case 'google_busy':
+      return 'O horário escolhido está ocupado no Google Calendar do profissional. Escolha outro horário.'
+    case 'capacity_exceeded':
+    case 'slot_full':
+      return 'Este horário atingiu a capacidade máxima de 10 vagas. Escolha outro horário.'
+    case 'google_infra':
+    case 'google_unavailable':
+    case 'past_date':
+    case 'invalid_time':
+      return error?.message || fallback
+    default:
+      // readFunctionError já trouxe a mensagem real do servidor quando existia.
+      return error?.message || fallback
+  }
 }
 
 export async function toggleSlotLock(
