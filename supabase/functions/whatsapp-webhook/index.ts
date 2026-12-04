@@ -642,13 +642,53 @@ async function handleEvolutionWebhook(bodyData: any, supabaseAdmin: any): Promis
               data?.data?.pushName ||
               data?.pushName ||
               data?.data?.message?.pushName ||
-              `Contato (${phone})`
+              ''
+            // Em mensagens fromMe (enviadas pelo próprio WhatsApp do prescritor) o
+            // pushName do evento é o NOME DE EXIBIÇÃO DA INSTÂNCIA (ex.: "Fourlab
+            // Nutrição"), não o nome do cliente — nunca gravar isso no contato.
+            const safePushName = isFromMe ? '' : pushName
+            const contactName = safePushName?.trim() || `Contato (${phone})`
             const { data: newContact } = await supabaseAdmin
               .from('contacts')
-              .insert({ user_id: userId, phone, name: pushName })
+              .insert({ user_id: userId, phone, name: contactName })
               .select('id')
               .maybeSingle()
             if (newContact) contactId = newContact.id
+          } else {
+            // Enriquecimento: se o contato já existe mas ainda tem nome placeholder
+            // (criado por mensagem fromMe ou sem pushName) e agora chegou mensagem
+            // real do cliente com pushName, atualiza o nome.
+            const pushName =
+              firstItem?.pushName ||
+              firstItem?.message?.pushName ||
+              data?.data?.pushName ||
+              data?.pushName ||
+              data?.data?.message?.pushName ||
+              ''
+            if (!isFromMe && pushName?.trim()) {
+              const { data: existingRow } = await supabaseAdmin
+                .from('contacts')
+                .select('name')
+                .eq('id', contactId)
+                .maybeSingle()
+              // Normaliza acentos (pushNames chegam em NFD do WhatsApp) antes de
+              // classificar o nome como placeholder.
+              const currentName = (existingRow?.name || '')
+                .trim()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+              const isPlaceholderName =
+                !currentName ||
+                /^contato \(\d+\)$/.test(currentName) ||
+                /^fourlab nutri/.test(currentName)
+              if (isPlaceholderName) {
+                await supabaseAdmin
+                  .from('contacts')
+                  .update({ name: pushName.trim() })
+                  .eq('id', contactId)
+              }
+            }
           }
 
           if (contactId) {
