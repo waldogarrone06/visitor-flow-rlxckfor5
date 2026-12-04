@@ -406,6 +406,7 @@ export function LeadsTab({ onRefresh, onScheduleLead }: LeadsTabProps) {
               <TableHead className="min-w-[80px] whitespace-nowrap">Número</TableHead>
               <TableHead className="min-w-[150px] whitespace-nowrap">Bairro</TableHead>
               <TableHead className="min-w-[120px] whitespace-nowrap">Complemento</TableHead>
+              <TableHead className="min-w-[140px] whitespace-nowrap">Cidade - UF</TableHead>
               <TableHead className="min-w-[150px] whitespace-nowrap">Data de Captura</TableHead>
               <TableHead className="min-w-[100px] whitespace-nowrap text-right">Ações</TableHead>
             </TableRow>
@@ -413,7 +414,7 @@ export function LeadsTab({ onRefresh, onScheduleLead }: LeadsTabProps) {
           <TableBody>
             {filteredLeads.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={12} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={13} className="text-center text-muted-foreground py-8">
                   Nenhum lead encontrado com os filtros aplicados.
                 </TableCell>
               </TableRow>
@@ -517,6 +518,13 @@ export function LeadsTab({ onRefresh, onScheduleLead }: LeadsTabProps) {
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {lead.clinic_complement || '-'}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {lead.city || lead.state ? (
+                        [lead.city, lead.state].filter(Boolean).join(' - ')
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {lead.created_at
